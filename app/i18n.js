@@ -57,7 +57,7 @@ export function translate(root) {
 export function translateValidation(field) {
   field.setCustomValidity('');
   const validity = field.validity;
-  const number = (value) => new Intl.NumberFormat(locale).format(Number(value));
+  const number = (value) => field.type === 'date' ? value : new Intl.NumberFormat(locale).format(Number(value));
   let message = '';
   if (validity.valueMissing) message = t('requiredField');
   else if (validity.badInput || validity.typeMismatch || validity.patternMismatch) message = t('invalidValue');

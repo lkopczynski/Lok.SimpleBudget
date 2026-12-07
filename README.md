@@ -4,6 +4,7 @@ A minimal, offline-first PWA to track expenses against a single recurring budget
 
 - One budget: amount, currency, weekly or monthly reset
 - Add, edit and delete expenses
+- Schedule weekly, every-two-weeks or monthly recurring expenses and manage them in Settings
 - Dedicated mobile screens for setup, settings, and adding or editing expenses
 - Confirm before discarding unsaved expense or settings changes
 - Return to the top of the budget after closing a screen
@@ -38,6 +39,13 @@ inside the app without page reloads or server rewrites, including on GitHub Page
 `#/budget`, `#/setup`, `#/settings`, `#/expenses/new`, and `#/expenses/<id>`.
 Reloading or opening a route directly preserves the selected view; setup is required
 before accessing other views. Missing expenses and unknown routes return to the budget.
+
+Recurring expenses are created on the device when the app is opened or while it is
+running. The expense date and time determine the schedule unless an optional start
+date is supplied; the optional end date is inclusive. Monthly schedules clamp to the
+last day of shorter months. Editing or deleting a schedule affects future expenses
+only; generated expenses remain independently editable. Schedules are included in
+exports, and older backups without schedules can still be imported.
 
 Regional language variants such as `de-CH` and `fr-CA` use German and French text
 with regional date and currency formatting. Unsupported or undetected languages use
