@@ -18,8 +18,8 @@ export function occurrenceTime(rule, index) {
     const [year, month, day] = rule.startDate.split('-').map(Number);
     anchor.setFullYear(year, month - 1, day);
   }
-  if (rule.period === 'weekly') {
-    anchor.setDate(anchor.getDate() + index * 7);
+  if (rule.period === 'weekly' || rule.period === 'biweekly') {
+    anchor.setDate(anchor.getDate() + index * (rule.period === 'weekly' ? 7 : 14));
   } else {
     const day = anchor.getDate();
     anchor.setDate(1);
@@ -47,9 +47,10 @@ export function dueOccurrences(rule, now) {
 export function firstIndexAfter(rule, now) {
   const anchor = new Date(occurrenceTime(rule, 0));
   const today = new Date(now);
-  let index = rule.period === 'weekly'
+  let index = rule.period === 'weekly' || rule.period === 'biweekly'
     ? Math.max(0, Math.floor((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
-      - Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate())) / (7 * 86400000)) - 1)
+      - Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate()))
+      / ((rule.period === 'weekly' ? 7 : 14) * 86400000)) - 1)
     : Math.max(0, (today.getFullYear() - anchor.getFullYear()) * 12 + today.getMonth() - anchor.getMonth() - 1);
   while (occurrenceTime(rule, index) <= now) index++;
   return index;

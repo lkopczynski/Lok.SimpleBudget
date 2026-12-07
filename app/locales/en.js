@@ -38,6 +38,7 @@ export default {
   reset: 'Reset',
   monthly: 'Monthly',
   weekly: 'Weekly',
+  biweekly: 'Every two weeks',
   dayOfMonth: 'Day of month',
   firstDay: 'First day',
   lastDay: 'Last day',

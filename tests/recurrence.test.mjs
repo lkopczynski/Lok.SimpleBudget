@@ -34,6 +34,21 @@ test('weekly schedules keep local time across daylight saving changes', () => {
   assert.equal(next.getHours(), 12);
 });
 
+test('biweekly schedules repeat every 14 calendar days within their date bounds', () => {
+  const schedule = rule({ period: 'biweekly', startDate: '2024-03-03', endDate: '2024-03-31' });
+  const due = dueOccurrences(schedule, new Date(2024, 3, 5).getTime());
+  assert.deepEqual(due.map(({ time }) => localDate(new Date(time))), ['2024-03-03', '2024-03-17', '2024-03-31']);
+  assert.deepEqual(due.map(({ time }) => new Date(time).getHours()), [12, 12, 12]);
+  assert.equal(dueOccurrences({ ...schedule, nextIndex: 2 }, new Date(2024, 2, 30).getTime()).length, 0);
+});
+
+test('editing a biweekly schedule chooses the first future occurrence', () => {
+  const schedule = rule({ period: 'biweekly', startDate: '2024-03-03' });
+  assert.equal(firstIndexAfter(schedule, new Date(2024, 2, 17, 11, 59).getTime()), 1);
+  assert.equal(firstIndexAfter(schedule, new Date(2024, 2, 17, 12).getTime()), 2);
+  assert.equal(firstIndexAfter(schedule, new Date(2024, 1, 1).getTime()), 0);
+});
+
 test('date validation rejects impossible dates', () => {
   assert.equal(validDate('2024-02-29'), true);
   assert.equal(validDate('2023-02-29'), false);

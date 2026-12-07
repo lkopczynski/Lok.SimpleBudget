@@ -4,7 +4,7 @@ A minimal, offline-first PWA to track expenses against a single recurring budget
 
 - One budget: amount, currency, weekly or monthly reset
 - Add, edit and delete expenses
-- Schedule weekly or monthly recurring expenses and manage them in Settings
+- Schedule weekly, every-two-weeks or monthly recurring expenses and manage them in Settings
 - Dedicated mobile screens for setup, settings, and adding or editing expenses
 - Confirm before discarding unsaved expense or settings changes
 - Return to the top of the budget after closing a screen

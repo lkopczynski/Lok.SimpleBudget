@@ -502,7 +502,7 @@ function parseBackup(data) {
     rule && typeof rule.id === 'string' && rule.id.length > 0
     && isInt(rule.amount, 1, Number.MAX_SAFE_INTEGER)
     && Number.isFinite(rule.time) && Number.isFinite(new Date(rule.time).getTime())
-    && typeof rule.description === 'string' && ['weekly', 'monthly'].includes(rule.period)
+    && typeof rule.description === 'string' && ['weekly', 'biweekly', 'monthly'].includes(rule.period)
     && (rule.startDate === '' || validDate(rule.startDate))
     && (rule.endDate === '' || validDate(rule.endDate))
     && (!rule.endDate || rule.endDate >= (rule.startDate || localDate(new Date(rule.time))))
