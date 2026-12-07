@@ -1,9 +1,11 @@
 'use strict';
 
 import { language, locale, languageOverride, setLanguageOverride, t, translate, translateValidation, clearValidation } from './i18n.js';
+import { localDate, validDate, occurrenceTime, dueOccurrences, firstIndexAfter } from './recurrence.js';
 
 const KEY_SETTINGS = 'simplebudget.settings';
 const KEY_EXPENSES = 'simplebudget.expenses';
+const KEY_RECURRING = 'simplebudget.recurring';
 const CURRENCIES = ['CHF', 'EUR', 'USD', 'GBP', 'JPY', 'CAD', 'AUD', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF'];
 const DAY_MS = 86400000;
 
@@ -33,7 +35,9 @@ try {
 
 let settings = load(KEY_SETTINGS, null);
 let expenses = load(KEY_EXPENSES, []);
+let recurring = load(KEY_RECURRING, []);
 let editingId = null;
+let editingRecurringId = null;
 let activeRoute = '';
 let applyingRoute = false;
 
@@ -91,6 +95,7 @@ function applyLanguage() {
 function render() {
   if (!settings) return;
   const now = new Date();
+  generateRecurring(now.getTime());
   const { start, end } = currentPeriod(now);
   const inPeriod = expenses
     .filter((e) => e.time >= start.getTime() && e.time < end.getTime())
@@ -142,6 +147,7 @@ function render() {
 const editor = $('expense-screen');
 const expenseFormValues = () => JSON.stringify([
   $('exp-amount').value, $('exp-desc').value, $('exp-date').value,
+  $('exp-recurring').checked, $('exp-period').value, $('exp-start').value, $('exp-end').value,
 ]);
 let initialExpenseValues = null;
 
@@ -152,19 +158,26 @@ function canDiscardExpense() {
 
 function resetForm() {
   editingId = null;
+  editingRecurringId = null;
   $('expense-form').reset();
   clearValidation($('expense-form'));
   editor.classList.remove('editing');
   $('form-title').textContent = t('newExpense');
   $('exp-submit').textContent = t('add');
+  $('exp-delete').textContent = t('deleteExpense');
   $('exp-delete').hidden = true;
   $('exp-date').value = toLocalInput(new Date());
+  $('recurring-toggle').hidden = false;
+  $('exp-recurring').disabled = false;
+  syncRecurringVisibility();
 }
 
 function openExpense() {
   initialExpenseValues = expenseFormValues();
-  showScreen('expense-screen', editingId ? `#/expenses/${encodeURIComponent(editingId)}` : '#/expenses/new');
-  if (!editingId) $('exp-amount').focus({ preventScroll: true });
+  const route = editingRecurringId ? `#/recurring/${encodeURIComponent(editingRecurringId)}`
+    : editingId ? `#/expenses/${encodeURIComponent(editingId)}` : '#/expenses/new';
+  showScreen('expense-screen', route);
+  if (!editingId && !editingRecurringId) $('exp-amount').focus({ preventScroll: true });
 }
 
 function showScreen(id, route) {
@@ -174,7 +187,7 @@ function showScreen(id, route) {
   }
   $('add-btn').hidden = id !== 'budget-screen';
   if (!applyingRoute && location.hash !== route) {
-    history.pushState({ returnToBudget: activeRoute === '#/budget' }, '', route);
+    history.pushState({ returnToBudget: activeRoute === '#/budget', returnToSettings: activeRoute === '#/settings' }, '', route);
   }
   activeRoute = route;
   window.scrollTo({ top: 0, behavior: 'instant' });
@@ -187,11 +200,12 @@ function showBudget() {
 }
 
 function closeScreen() {
-  const returnToBudget = history.state?.returnToBudget;
+  const returnToSettings = history.state?.returnToSettings && editingRecurringId;
+  const returnToPrevious = returnToSettings || history.state?.returnToBudget;
   applyingRoute = true;
-  showBudget();
+  if (returnToSettings) { resetForm(); openSettings(); } else showBudget();
   applyingRoute = false;
-  if (returnToBudget) history.back(); else history.replaceState(null, '', '#/budget');
+  if (returnToPrevious) history.back(); else history.replaceState(null, '', activeRoute);
 }
 
 function applyRoute() {
@@ -204,10 +218,14 @@ function applyRoute() {
     } else if (location.hash === '#/expenses/new') {
       openAdd();
     } else {
+      const recurringMatch = /^#\/recurring\/([^/]+)$/.exec(location.hash);
+      let recurringId;
+      try { recurringId = recurringMatch ? decodeURIComponent(recurringMatch[1]) : null; } catch { recurringId = null; }
       const match = /^#\/expenses\/([^/]+)$/.exec(location.hash);
       let expenseId;
       try { expenseId = match ? decodeURIComponent(match[1]) : null; } catch { expenseId = null; }
-      if (expenses.some((expense) => expense.id === expenseId)) startEdit(expenseId);
+      if (recurring.some((rule) => rule.id === recurringId)) startEditRecurring(recurringId);
+      else if (expenses.some((expense) => expense.id === expenseId)) startEdit(expenseId);
       else showBudget();
     }
   } finally {
@@ -224,6 +242,7 @@ function openAdd() {
 function startEdit(id) {
   const e = expenses.find((x) => x.id === id);
   if (!e) { openAdd(); return; }
+  resetForm();
   editingId = id;
   $('exp-amount').value = (e.amount / 100).toFixed(2);
   $('exp-desc').value = e.description;
@@ -232,8 +251,59 @@ function startEdit(id) {
   $('form-title').textContent = t('editExpense');
   $('exp-submit').textContent = t('save');
   $('exp-delete').hidden = false;
+  $('recurring-toggle').hidden = true;
   render();
   openExpense();
+}
+
+function syncRecurringVisibility() {
+  $('recurring-fields').hidden = !$('exp-recurring').checked;
+}
+
+$('exp-recurring').addEventListener('change', syncRecurringVisibility);
+
+function startEditRecurring(id) {
+  const rule = recurring.find((item) => item.id === id);
+  if (!rule) return;
+  resetForm();
+  editingRecurringId = id;
+  $('exp-amount').value = (rule.amount / 100).toFixed(2);
+  $('exp-desc').value = rule.description;
+  $('exp-date').value = toLocalInput(new Date(rule.time));
+  $('exp-recurring').checked = true;
+  $('exp-recurring').disabled = true;
+  $('exp-period').value = rule.period;
+  $('exp-start').value = rule.startDate;
+  $('exp-end').value = rule.endDate;
+  syncRecurringVisibility();
+  $('form-title').textContent = t('editRecurring');
+  $('exp-submit').textContent = t('save');
+  $('exp-delete').textContent = t('deleteRecurring');
+  $('exp-delete').hidden = false;
+  openExpense();
+}
+
+function generateRecurring(now) {
+  let changed = false;
+  const existing = new Set(expenses.map((expense) => expense.id));
+  for (const rule of recurring) {
+    const due = dueOccurrences(rule, now);
+    for (const occurrence of due) {
+      const id = `recurring:${rule.id}:${occurrence.time}`;
+      if (!existing.has(id)) {
+        expenses.push({ id, amount: rule.amount, time: occurrence.time, description: rule.description });
+        existing.add(id);
+      }
+    }
+    if (due.length) {
+      rule.nextIndex = due[due.length - 1].index + 1;
+      changed = true;
+    }
+  }
+  if (changed) {
+    store(KEY_EXPENSES, expenses);
+    store(KEY_RECURRING, recurring);
+  }
 }
 
 $('expense-form').addEventListener('submit', (ev) => {
@@ -243,16 +313,45 @@ $('expense-form').addEventListener('submit', (ev) => {
   if (!(amount > 0) || Number.isNaN(time)) return;
   const data = { amount, time, description: $('exp-desc').value.trim() };
 
-  if (editingId) {
+  if ($('exp-recurring').checked) {
+    const startDate = $('exp-start').value;
+    const endDate = $('exp-end').value;
+    if (endDate && endDate < (startDate || localDate(new Date(time)))) {
+      alert(t('invalidRecurrenceDates'));
+      return;
+    }
+    if (editingRecurringId) generateRecurring(Date.now());
+    const rule = {
+      id: editingRecurringId || (crypto.randomUUID?.() ?? String(Date.now() + Math.random())),
+      ...data, period: $('exp-period').value, startDate, endDate, nextIndex: 0,
+    };
+    if (editingRecurringId) {
+      rule.nextIndex = firstIndexAfter(rule, Date.now());
+      recurring = recurring.map((item) => item.id === editingRecurringId ? rule : item);
+    } else {
+      recurring.push(rule);
+    }
+    store(KEY_RECURRING, recurring);
+    generateRecurring(Date.now());
+  } else if (editingId) {
     expenses = expenses.map((e) => (e.id === editingId ? { ...e, ...data } : e));
+    store(KEY_EXPENSES, expenses);
   } else {
     expenses.push({ id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()), ...data });
+    store(KEY_EXPENSES, expenses);
   }
-  store(KEY_EXPENSES, expenses);
   closeScreen();
 });
 
 $('exp-delete').addEventListener('click', () => {
+  if (editingRecurringId) {
+    if (!confirm(t('confirmDeleteRecurring'))) return;
+    generateRecurring(Date.now());
+    recurring = recurring.filter((rule) => rule.id !== editingRecurringId);
+    store(KEY_RECURRING, recurring);
+    closeScreen();
+    return;
+  }
   if (!editingId || !confirm(t('confirmDelete'))) return;
   expenses = expenses.filter((e) => e.id !== editingId);
   store(KEY_EXPENSES, expenses);
@@ -348,6 +447,7 @@ function openSetup() {
 function openSettings() {
   fillBudgetForm(settingsForm, settings);
   $('set-language').value = languageOverride;
+  renderRecurringList();
   initialSettingsValues = settingsFormValues();
   showScreen('settings', '#/settings');
 }
@@ -356,6 +456,30 @@ $('settings-cancel').addEventListener('click', () => {
   if (canDiscardSettings()) closeScreen();
 });
 $('settings-btn').addEventListener('click', openSettings);
+
+function renderRecurringList() {
+  $('recurring-list').replaceChildren(...recurring.map((rule) => {
+    const li = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    const desc = document.createElement('span');
+    desc.className = 'desc';
+    desc.textContent = rule.description || '—';
+    const amount = document.createElement('span');
+    amount.className = 'amt';
+    amount.textContent = money(rule.amount);
+    const period = document.createElement('span');
+    period.className = 'when';
+    period.textContent = t(rule.period);
+    button.append(desc, amount, period);
+    button.addEventListener('click', () => {
+      if (canDiscardSettings()) startEditRecurring(rule.id);
+    });
+    li.append(button);
+    return li;
+  }));
+  $('recurring-empty').hidden = recurring.length > 0;
+}
 
 /* ---------- Export / import ---------- */
 
@@ -373,18 +497,31 @@ function parseBackup(data) {
   const validExpenses = Array.isArray(data?.expenses) && data.expenses.every((e) =>
     e && typeof e.id === 'string' && isInt(e.amount, 1, Number.MAX_SAFE_INTEGER)
     && Number.isFinite(e.time) && typeof e.description === 'string');
-  if (!validSettings || !validExpenses) throw new Error(t('invalidBackup'));
+  const rules = data?.recurring === undefined ? [] : data.recurring;
+  const validRules = Array.isArray(rules) && rules.every((rule) =>
+    rule && typeof rule.id === 'string' && rule.id.length > 0
+    && isInt(rule.amount, 1, Number.MAX_SAFE_INTEGER)
+    && Number.isFinite(rule.time) && Number.isFinite(new Date(rule.time).getTime())
+    && typeof rule.description === 'string' && ['weekly', 'monthly'].includes(rule.period)
+    && (rule.startDate === '' || validDate(rule.startDate))
+    && (rule.endDate === '' || validDate(rule.endDate))
+    && (!rule.endDate || rule.endDate >= (rule.startDate || localDate(new Date(rule.time))))
+    && isInt(rule.nextIndex, 0, 1000000) && Number.isFinite(occurrenceTime(rule, rule.nextIndex)));
+  if (!validSettings || !validExpenses || !validRules || new Set(rules.map((rule) => rule.id)).size !== rules.length) throw new Error(t('invalidBackup'));
   return {
     settings: {
       amount: s.amount, currency: s.currency, period: s.period,
       monthMode: s.monthMode, monthDay: s.monthDay, weekday: s.weekday,
     },
     expenses: data.expenses.map(({ id, amount, time, description }) => ({ id, amount, time, description })),
+    recurring: rules.map(({ id, amount, time, description, period, startDate, endDate, nextIndex }) =>
+      ({ id, amount, time, description, period, startDate, endDate, nextIndex })),
   };
 }
 
 $('export-btn').addEventListener('click', async () => {
-  const json = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), settings, expenses }, null, 2);
+  generateRecurring(Date.now());
+  const json = JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), settings, expenses, recurring }, null, 2);
   const name = `budget-${toLocalInput(new Date()).slice(0, 10)}.json`;
   const file = new File([json], name, { type: 'application/json' });
   // Share sheet is the reliable way to save files from an installed iOS PWA.
@@ -415,8 +552,10 @@ $('import-file').addEventListener('change', async (ev) => {
   if (!confirm(t('replaceData', { count: backup.expenses.length }))) return;
   settings = backup.settings;
   expenses = backup.expenses;
+  recurring = backup.recurring;
   store(KEY_SETTINGS, settings);
   store(KEY_EXPENSES, expenses);
+  store(KEY_RECURRING, recurring);
   closeScreen();
 });
 

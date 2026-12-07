@@ -16,6 +16,24 @@
     <label><span data-i18n="dateTime">Date &amp; time</span>
       <input id="exp-date" type="datetime-local" required>
     </label>
+    <label id="recurring-toggle" class="check-row"><span data-i18n="recurring">Recurring expense</span>
+      <input id="exp-recurring" type="checkbox">
+    </label>
+    <div id="recurring-fields" class="recurring-fields" hidden>
+      <label><span data-i18n="recurrencePeriod">Repeat</span>
+        <select id="exp-period">
+          <option value="weekly" data-i18n="weekly">Weekly</option>
+          <option value="monthly" data-i18n="monthly">Monthly</option>
+        </select>
+      </label>
+      <label><span data-i18n="startDate">Start date (optional)</span>
+        <input id="exp-start" type="date" min="0001-01-01" max="9999-12-31">
+      </label>
+      <label><span data-i18n="endDate">End date (optional)</span>
+        <input id="exp-end" type="date" min="0001-01-01" max="9999-12-31">
+      </label>
+      <p class="muted" data-i18n="recurrenceHint">Without a start date, the expense date is used. The end date is inclusive.</p>
+    </div>
     <button id="exp-submit" type="submit" data-i18n="add">Add</button>
     <button id="exp-delete" type="button" class="danger" data-i18n="deleteExpense" hidden>Delete expense</button>
   </form>
