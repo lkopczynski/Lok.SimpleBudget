@@ -6,6 +6,7 @@ export default {
   left: 'Restant',
   thisPeriod: 'Cette p\u00e9riode',
   noExpenses: 'Aucune d\u00e9pense pour le moment.',
+  future: '\u00c0 venir',
   addExpense: '+ Ajouter une d\u00e9pense',
   cancel: 'Annuler',
   newExpense: 'Nouvelle d\u00e9pense',

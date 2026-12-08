@@ -43,9 +43,11 @@ before accessing other views. Missing expenses and unknown routes return to the 
 Recurring expenses are created on the device when the app is opened or while it is
 running. The expense date and time determine the schedule unless an optional start
 date is supplied; the optional end date is inclusive. Monthly schedules clamp to the
-last day of shorter months. Editing or deleting a schedule affects future expenses
-only; generated expenses remain independently editable. Schedules are included in
-exports, and older backups without schedules can still be imported.
+last day of shorter months. Future occurrences within the current budget period are
+shown as previews and excluded from spending until they are due. Editing or deleting
+a schedule affects future expenses only; generated expenses remain independently
+editable. Schedules are included in exports, and older backups without schedules
+can still be imported.
 
 Regional language variants such as `de-CH` and `fr-CA` use German and French text
 with regional date and currency formatting. Unsupported or undetected languages use

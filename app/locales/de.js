@@ -6,6 +6,7 @@ export default {
   left: '\u00dcbrig',
   thisPeriod: 'Dieser Zeitraum',
   noExpenses: 'Noch keine Ausgaben.',
+  future: 'Zukünftig',
   addExpense: '+ Ausgabe hinzuf\u00fcgen',
   cancel: 'Abbrechen',
   newExpense: 'Neue Ausgabe',

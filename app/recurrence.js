@@ -44,6 +44,18 @@ export function dueOccurrences(rule, now) {
   return occurrences;
 }
 
+export function futureOccurrences(rule, now, end) {
+  const occurrences = [];
+  let index = rule.nextIndex;
+  while (true) {
+    const time = occurrenceTime(rule, index);
+    if (!Number.isFinite(time) || time >= end || (rule.endDate && localDate(new Date(time)) > rule.endDate)) break;
+    if (time > now) occurrences.push({ index, time });
+    index++;
+  }
+  return occurrences;
+}
+
 export function firstIndexAfter(rule, now) {
   const anchor = new Date(occurrenceTime(rule, 0));
   const today = new Date(now);

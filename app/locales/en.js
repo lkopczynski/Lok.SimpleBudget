@@ -6,6 +6,7 @@ export default {
   left: 'Left',
   thisPeriod: 'This period',
   noExpenses: 'No expenses yet.',
+  future: 'Future',
   addExpense: '+ Add expense',
   cancel: 'Cancel',
   newExpense: 'New expense',

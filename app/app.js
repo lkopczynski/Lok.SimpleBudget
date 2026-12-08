@@ -1,7 +1,7 @@
 'use strict';
 
 import { language, locale, languageOverride, setLanguageOverride, t, translate, translateValidation, clearValidation } from './i18n.js';
-import { localDate, validDate, occurrenceTime, dueOccurrences, firstIndexAfter } from './recurrence.js';
+import { localDate, validDate, occurrenceTime, dueOccurrences, futureOccurrences, firstIndexAfter } from './recurrence.js';
 
 const KEY_SETTINGS = 'simplebudget.settings';
 const KEY_EXPENSES = 'simplebudget.expenses';
@@ -101,6 +101,9 @@ function render() {
     .filter((e) => e.time >= start.getTime() && e.time < end.getTime())
     .sort((a, b) => b.time - a.time);
   const spent = inPeriod.reduce((sum, e) => sum + e.amount, 0);
+  const upcoming = recurring.flatMap((rule) => futureOccurrences(rule, now.getTime(), end.getTime())
+    .map(({ time }) => ({ amount: rule.amount, time, description: rule.description, future: true })));
+  const entries = [...inPeriod, ...upcoming].sort((a, b) => b.time - a.time);
   const left = settings.amount - spent;
 
   $('left').textContent = money(left);
@@ -120,11 +123,13 @@ function render() {
   $('exp-cur').textContent = settings.currency;
 
   const list = $('list');
-  list.replaceChildren(...inPeriod.map((e) => {
+  list.replaceChildren(...entries.map((e) => {
     const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.classList.toggle('active', e.id === editingId);
+    const item = document.createElement(e.future ? 'div' : 'button');
+    item.className = 'expense-item';
+    item.classList.toggle('future', Boolean(e.future));
+    item.classList.toggle('active', e.id === editingId);
+    if (!e.future) item.type = 'button';
     const desc = document.createElement('span');
     desc.className = 'desc';
     desc.textContent = e.description || '—';
@@ -133,13 +138,21 @@ function render() {
     amt.textContent = money(e.amount);
     const when = document.createElement('span');
     when.className = 'when';
-    when.textContent = fmtDate(new Date(e.time), { dateStyle: 'medium', timeStyle: 'short' });
-    btn.append(desc, amt, when);
-    btn.addEventListener('click', () => startEdit(e.id));
-    li.append(btn);
+    if (e.future) {
+      const status = document.createElement('span');
+      status.className = 'status';
+      status.textContent = t('future');
+      when.append(status);
+    }
+    const date = document.createElement('span');
+    date.textContent = fmtDate(new Date(e.time), { dateStyle: 'medium', timeStyle: 'short' });
+    when.append(date);
+    item.append(desc, amt, when);
+    if (!e.future) item.addEventListener('click', () => startEdit(e.id));
+    li.append(item);
     return li;
   }));
-  $('empty').hidden = inPeriod.length > 0;
+  $('empty').hidden = entries.length > 0;
 }
 
 /* ---------- Expense editor ---------- */

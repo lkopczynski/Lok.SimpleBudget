@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dueOccurrences, firstIndexAfter, localDate, occurrenceTime, validDate } from '../app/recurrence.js';
+import { dueOccurrences, firstIndexAfter, futureOccurrences, localDate, occurrenceTime, validDate } from '../app/recurrence.js';
 
 const rule = (overrides = {}) => ({
   time: new Date(2024, 0, 31, 12).getTime(),
@@ -19,6 +19,17 @@ test('start and inclusive end dates bound due occurrences', () => {
     .map(({ time }) => localDate(new Date(time)));
   assert.deepEqual(dates, ['2024-02-01', '2024-02-08', '2024-02-15']);
   assert.equal(dueOccurrences({ ...schedule, nextIndex: 3 }, new Date(2024, 2, 1).getTime()).length, 0);
+});
+
+test('future occurrences include only dates after now and before the period end', () => {
+  const schedule = rule({ period: 'weekly', startDate: '2024-02-01', endDate: '2024-02-15' });
+  const now = new Date(2024, 1, 5, 12).getTime();
+  const end = new Date(2024, 1, 16).getTime();
+  const dates = futureOccurrences(schedule, now, end).map(({ time }) => localDate(new Date(time)));
+  assert.deepEqual(dates, ['2024-02-08', '2024-02-15']);
+  assert.equal(schedule.nextIndex, 0);
+  assert.deepEqual(futureOccurrences(schedule, now, new Date(2024, 1, 15, 12).getTime())
+    .map(({ time }) => localDate(new Date(time))), ['2024-02-08']);
 });
 
 test('editing starts with the next occurrence, not a past or current one', () => {
